@@ -1,0 +1,4 @@
+.workbuddy/
+*.miora
+.DS_Store
+Thumbs.db

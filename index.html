@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工位图鉴 · 办公区座位图</title>
+  <meta name="description" content="一张可以手动改名的办公区工位平面图：24 个电脑工位，点一下就能登记或修改使用人，数据自动保存在本机浏览器。">
+  <meta name="theme-color" content="#050a13">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#plan">跳到平面图</a>
+
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="工位图鉴 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="7.2" height="7.2" rx="2" fill="#7dd3fc"/>
+          <rect x="13.8" y="3" width="7.2" height="7.2" rx="2" fill="none" stroke="#7dd3fc" stroke-width="1.6"/>
+          <rect x="3" y="13.8" width="7.2" height="7.2" rx="2" fill="none" stroke="#7dd3fc" stroke-width="1.6"/>
+          <rect x="13.8" y="13.8" width="7.2" height="7.2" rx="2" fill="#facc15"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>工位图鉴</strong>
+        <small>OFFICE SEATMAP</small>
+      </span>
+    </a>
+
+    <div class="top-progress" aria-label="登记进度">
+      <div class="top-progress-text"><span>已登记</span><b id="topCount">0</b><span>/ 24</span></div>
+      <div class="top-ticks" id="topTicks" aria-hidden="true"></div>
+    </div>
+
+    <div class="top-actions">
+      <span class="save-pill is-empty" id="savePill" role="status" aria-live="polite">
+        <i aria-hidden="true"></i><span id="saveText">尚未登记</span>
+      </span>
+      <button class="btn btn-ghost btn-sm" id="btnExportTop" type="button" title="导出 JSON 备份" aria-label="导出 JSON 备份">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+        <span>导出备份</span>
+      </button>
+      <button class="btn btn-ghost btn-sm" id="btnHelp" type="button" title="数据与使用说明" aria-label="数据与使用说明">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.7" r=".9" fill="currentColor" stroke="none"/></svg>
+        <span>数据说明</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="side" aria-label="人员名录与数据工具">
+      <section class="card directory" aria-labelledby="dirTitle">
+        <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>TEAM DIRECTORY</p>
+        <h1 id="dirTitle">谁，坐在哪儿？</h1>
+        <p class="lede">点一下平面图上的任意电脑工位，填上或修改使用人的名字。公开名单会自动同步，个人改动先记在这台设备上。</p>
+
+        <div class="occupancy" aria-label="工位登记情况">
+          <div class="occ-main">
+            <div class="occ-number"><span id="fillCount">0</span><small>/ 24</small></div>
+            <div class="occ-label">个工位已登记</div>
+          </div>
+          <div class="occ-ring" id="occRing" style="--p:0" aria-hidden="true"><span id="occPct">0%</span></div>
+        </div>
+        <div class="tick-track" id="tickTrack" aria-hidden="true"></div>
+        <p class="occ-note" id="occNote">还有 24 个空位，等名字亮起来。</p>
+        <button type="button" class="inline-demo" id="btnDemoInline">没想好？先填入示例看看 <span aria-hidden="true">→</span></button>
+
+        <label class="search-box" for="searchInput">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg>
+          <input id="searchInput" type="search" placeholder="搜索姓名或工位号…" autocomplete="off" spellcheck="false" aria-label="搜索姓名或工位号">
+          <kbd aria-hidden="true">/</kbd>
+          <button type="button" class="search-clear" id="searchClear" aria-label="清空搜索" hidden>×</button>
+        </label>
+
+        <div class="roster-head">
+          <h2>人员名录</h2>
+          <span class="muted" id="rosterMeta">24 个工位</span>
+        </div>
+        <div class="roster" id="roster" role="group" aria-label="全部工位名录"></div>
+        <button type="button" class="roster-more" id="rosterMore" aria-expanded="false" aria-controls="roster" hidden>展开全部 24 个工位 <span aria-hidden="true">↓</span></button>
+        <p class="roster-empty" id="rosterEmpty" hidden>没有找到匹配的姓名或工位号。</p>
+      </section>
+
+      <section class="card store" aria-labelledby="storeTitle">
+        <div class="card-head">
+          <h2 id="storeTitle">数据与同步</h2>
+          <span class="badge-local" id="storeBadge"><i aria-hidden="true"></i><span id="storeBadgeText">仅本机</span></span>
+        </div>
+        <p class="store-note"><span id="storeNoteText">姓名只保存在当前浏览器，不会自动同步到其他电脑。</span> <button type="button" class="text-link" id="btnWhy">为什么？</button></p>
+        <div class="store-actions">
+          <button class="tool-btn" id="btnExport" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+            <span>导出备份<small>JSON 文件</small></span>
+          </button>
+          <button class="tool-btn" id="btnImport" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 20h16"/></svg>
+            <span>导入备份<small>恢复 JSON</small></span>
+          </button>
+          <button class="tool-btn" id="btnShare" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.3 1.3"/><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg>
+            <span>分享快照<small>复制链接</small></span>
+          </button>
+          <button class="tool-btn" id="btnCsv" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>
+            <span>导出名单<small>CSV 表格</small></span>
+          </button>
+        </div>
+        <div class="store-foot">
+          <button type="button" class="link-btn" id="btnDemo">填入示例</button>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          <button type="button" class="link-btn danger" id="btnClearAll" disabled>清空全部</button>
+          <span class="store-version">v1.0</span>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage" aria-labelledby="stageTitle">
+      <div class="snapshot-banner" id="snapshotBanner" role="status" hidden>
+        <span id="snapshotText"></span>
+        <button type="button" id="btnCloseBanner" aria-label="关闭提示">×</button>
+      </div>
+
+      <header class="stage-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>FLOOR PLAN · 01</p>
+          <h2 id="stageTitle">办公区平面图 <span class="stage-count">24 个工位 · 4 列 × 6 排</span></h2>
+        </div>
+        <div class="stage-actions">
+          <span class="stage-hint-inline"><i aria-hidden="true"></i>点击工位直接改名</span>
+          <button class="btn btn-ghost btn-sm" id="btnFullscreen" type="button" aria-label="全屏展示">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3.5H3.5v5M15.5 3.5h5v5M20.5 15.5v5h-5M3.5 15.5v5h5"/></svg>
+            <span id="fullscreenLabel">全屏展示</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="plan-outer">
+        <span class="margin-note margin-note-left" aria-hidden="true">SEATMAP · 2026 · DIGITAL BLUEPRINT</span>
+        <span class="margin-note margin-note-right" aria-hidden="true">24 SEATS · 4 COLUMNS · 6 ROWS</span>
+
+        <div class="plan" id="plan" role="group" tabindex="-1" aria-label="办公区平面图，共 24 个电脑工位">
+          <svg class="plan-art" viewBox="0 0 1000 1110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="roomG" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0c1d36"/>
+                <stop offset=".55" stop-color="#091528"/>
+                <stop offset="1" stop-color="#0b1c32"/>
+              </linearGradient>
+              <radialGradient id="floorLight" cx=".5" cy="1" r=".72">
+                <stop offset="0" stop-color="#38bdf8" stop-opacity=".14"/>
+                <stop offset=".55" stop-color="#38bdf8" stop-opacity=".04"/>
+                <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="paneG" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#e0f2fe"/>
+                <stop offset=".45" stop-color="#7dd3fc"/>
+                <stop offset="1" stop-color="#0ea5e9"/>
+              </linearGradient>
+              <pattern id="dotGrid" width="26" height="26" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1.15" fill="#7dd3fc" opacity=".22"/>
+              </pattern>
+              <pattern id="aisleHatch" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+                <line x1="0" y1="0" x2="0" y2="15" stroke="#38bdf8" stroke-opacity=".14" stroke-width="4"/>
+              </pattern>
+              <filter id="windowGlow" x="-8%" y="-160%" width="116%" height="420%">
+                <feGaussianBlur stdDeviation="6" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+
+            <!-- 蓝图角标 -->
+            <g fill="none" stroke="#7dd3fc" stroke-opacity=".38" stroke-width="1.6" stroke-linecap="round">
+              <path d="M138 62V46h16"/>
+              <path d="M944 62V46h-16"/>
+              <path d="M138 1058v16h16"/>
+              <path d="M944 1058v16h-16"/>
+            </g>
+            <text x="930" y="57" text-anchor="end" class="svg-micro hide-sm">N ↑ · OFFICE PLAN / 01</text>
+
+            <!-- 室内地面 -->
+            <rect x="150" y="84" width="780" height="952" fill="url(#roomG)"/>
+            <rect x="150" y="84" width="780" height="952" fill="url(#floorLight)"/>
+            <rect x="150" y="84" width="780" height="952" fill="url(#dotGrid)" opacity=".8"/>
+
+            <!-- 蓝色过道 -->
+            <rect x="24" y="84" width="110" height="952" rx="12" fill="#38bdf8" fill-opacity=".045" stroke="#38bdf8" stroke-opacity=".24" stroke-dasharray="3 7"/>
+            <rect x="32" y="92" width="94" height="936" rx="9" fill="url(#aisleHatch)"/>
+            <g fill="none" stroke="#38bdf8" stroke-width="5.2" stroke-linecap="round" opacity=".62">
+              <path d="M48 176C62 160 76 144 92 132C100 126 108 120 114 112"/>
+              <path d="M42 244C58 226 74 210 92 196C102 188 112 180 120 170"/>
+              <path d="M50 312C64 296 80 280 96 266C104 259 112 252 118 244"/>
+              <path d="M44 380C60 362 76 346 94 332C104 324 112 316 120 306"/>
+              <path d="M50 448C64 432 80 416 96 402C104 395 112 388 118 380"/>
+              <path d="M44 516C60 498 76 482 94 468C104 460 112 452 120 442"/>
+              <path d="M50 584C64 568 80 552 96 538C104 531 112 524 118 516"/>
+              <path d="M44 652C60 634 76 618 94 604C104 596 112 588 120 578"/>
+              <path d="M50 720C64 704 80 688 96 674C104 667 112 660 118 652"/>
+              <path d="M44 788C60 770 76 754 94 740C104 732 112 724 120 714"/>
+              <path d="M50 856C64 840 80 824 96 810C104 803 112 796 118 788"/>
+              <path d="M44 924C60 906 76 890 94 876C104 868 112 860 120 850"/>
+              <path d="M50 992C64 976 80 960 96 946C104 939 112 932 118 924"/>
+            </g>
+
+            <!-- 左墙、右墙、上墙 -->
+            <path d="M150 84V1036M930 84V1036M150 84H930" fill="none" stroke="#e3edfb" stroke-width="4" stroke-linecap="round"/>
+            <path d="M142 96V1024M938 96V1024" fill="none" stroke="#e3edfb" stroke-opacity=".12" stroke-width="1.5" stroke-linecap="round"/>
+
+            <!-- 左上角门口 -->
+            <g fill="none" stroke="#ff5f73" stroke-linecap="round">
+              <path d="M52 84H150" stroke-width="4"/>
+              <path d="M150 84V146" stroke-width="3.6"/>
+              <path d="M150 146A62 62 0 0 1 88 84" stroke-width="2" stroke-dasharray="4 7" opacity=".8"/>
+              <circle cx="150" cy="84" r="4.6" fill="#ff5f73" stroke="none"/>
+              <circle cx="52" cy="84" r="4.2" fill="#0a1629" stroke-width="2.2"/>
+            </g>
+            <text x="52" y="57" class="door-label">门口</text>
+            <text x="128" y="56" class="door-en hide-sm">ENTRY</text>
+
+            <!-- 底部窗户 -->
+            <g class="windows">
+              <rect x="168" y="1028" width="744" height="18" rx="9" fill="#38bdf8" opacity=".32" filter="url(#windowGlow)"/>
+              <rect x="156" y="1028" width="768" height="18" rx="5" fill="#061a30" stroke="#7dd3fc" stroke-opacity=".5" stroke-width="1.4"/>
+              <rect x="163" y="1032" width="120" height="10" rx="2.5" fill="url(#paneG)"/>
+              <rect x="290" y="1032" width="120" height="10" rx="2.5" fill="url(#paneG)"/>
+              <rect x="417" y="1032" width="120" height="10" rx="2.5" fill="url(#paneG)"/>
+              <rect x="544" y="1032" width="120" height="10" rx="2.5" fill="url(#paneG)"/>
+              <rect x="671" y="1032" width="120" height="10" rx="2.5" fill="url(#paneG)"/>
+              <rect x="798" y="1032" width="120" height="10" rx="2.5" fill="url(#paneG)"/>
+              <rect x="156" y="1028" width="768" height="18" rx="5" fill="none" stroke="#e0f2fe" stroke-opacity=".22" stroke-width="1"/>
+              <path d="M156 1050H924" stroke="#38bdf8" stroke-opacity=".28" stroke-width="1.6"/>
+            </g>
+
+            <!-- 窗下排线与窗户标注 -->
+            <g fill="none" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" opacity=".3">
+              <path d="M196 1060Q201 1074 205 1088"/>
+              <path d="M244 1060Q249 1074 253 1088"/>
+              <path d="M292 1060Q297 1074 301 1088"/>
+              <path d="M340 1060Q345 1074 349 1088"/>
+              <path d="M388 1060Q393 1074 397 1088"/>
+              <path d="M436 1060Q441 1074 445 1088"/>
+              <path d="M644 1060Q649 1074 653 1088"/>
+              <path d="M692 1060Q697 1074 701 1088"/>
+              <path d="M740 1060Q745 1074 749 1088"/>
+              <path d="M788 1060Q793 1074 797 1088"/>
+              <path d="M836 1060Q841 1074 845 1088"/>
+              <path d="M884 1060Q889 1074 893 1088"/>
+            </g>
+            <text x="540" y="1081" text-anchor="middle" class="window-cn">窗户</text>
+            <text x="540" y="1095" text-anchor="middle" class="window-en hide-sm">WINDOWS</text>
+          </svg>
+
+          <span class="aisle-tag" aria-hidden="true"><b>过道</b><small>AISLE</small></span>
+          <span class="wall-tag" aria-hidden="true">墙面</span>
+          <span class="zone-tag zone-1" aria-hidden="true">座椅区</span>
+          <span class="zone-tag zone-2" aria-hidden="true">座椅区</span>
+          <span class="zone-tag zone-3" aria-hidden="true">座椅区</span>
+
+          <div class="chairs chairs-1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="chairs chairs-2" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="chairs chairs-3" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+          <div class="band band-a" data-band="A" role="group" aria-label="第一组工位：1 到 4 号"></div>
+          <div class="band band-b" data-band="B" role="group" aria-label="第二组工位：5 到 12 号"></div>
+          <div class="band band-c" data-band="C" role="group" aria-label="第三组工位：13 到 20 号"></div>
+          <div class="band band-d" data-band="D" role="group" aria-label="第四组工位：21 到 24 号"></div>
+        </div>
+      </div>
+
+      <footer class="stage-foot">
+        <ul class="plan-legend" aria-label="图例">
+          <li><i class="lg lg-aisle" aria-hidden="true"></i><span><b>蓝色斜线</b> = 过道</span></li>
+          <li><i class="lg lg-chair" aria-hidden="true"></i><span><b>粉色斜线</b> = 座椅区</span></li>
+          <li><i class="lg lg-number" aria-hidden="true">07</i><span><b>黄色编号</b> = 工位号</span></li>
+          <li><i class="lg lg-wall" aria-hidden="true"></i><span><b>白色边线</b> = 墙面</span></li>
+          <li><i class="lg lg-mon is-filled" aria-hidden="true"><svg viewBox="0 0 20 15" fill="none"><rect x="1.5" y="1.5" width="17" height="10" rx="2.2" stroke="currentColor" stroke-width="1.8" fill="rgba(56,189,248,.5)"/><path d="M10 11.5V14M6.5 14h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i><span><b>青蓝显示器</b> = 已登记</span></li>
+          <li><i class="lg lg-mon" aria-hidden="true"><svg viewBox="0 0 20 15" fill="none"><rect x="1.5" y="1.5" width="17" height="10" rx="2.2" stroke="currentColor" stroke-width="1.8" fill="rgba(120,140,170,.12)"/><path d="M10 11.5V14M6.5 14h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i><span><b>灰色显示器</b> = 空位</span></li>
+          <li><i class="lg lg-door" aria-hidden="true"></i><span><b>红色门弧</b> = 门口</span></li>
+          <li><i class="lg lg-window" aria-hidden="true"></i><span><b>青色亮线</b> = 窗户</span></li>
+        </ul>
+        <div class="foot-bar">
+          <span class="foot-tip"><span class="kbd">CLICK</span> 点工位 → 输入姓名 → <span class="kbd">ENTER</span> 保存</span>
+          <span class="foot-credit">按手绘图还原 · 门口在左上 · 窗户在最下方</span>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- 改名字弹窗 -->
+  <div class="modal-layer" id="editorLayer" hidden>
+    <div class="modal-backdrop" data-close-editor></div>
+    <form class="editor-card" id="editorForm" role="dialog" aria-modal="true" aria-labelledby="editorTitle" novalidate>
+      <button type="button" class="modal-x" data-close-editor aria-label="关闭改名窗口">×</button>
+      <div class="editor-top">
+        <span class="editor-no" id="editorNo">NO. 01</span>
+        <span class="editor-status" id="editorStatus"><i aria-hidden="true"></i><span id="editorStatusText">空位 · 等待登记</span></span>
+      </div>
+      <h2 id="editorTitle">给 01 号工位填个名字</h2>
+      <p class="editor-sub" id="editorSub">这台电脑是谁在用？填好名字后按 Enter 保存。</p>
+
+      <div class="editor-input-wrap">
+        <svg class="input-prefix" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.6-4 3.4-6.2 7.2-6.2s6.6 2.2 7.2 6.2"/></svg>
+        <input id="editorInput" type="text" maxlength="16" placeholder="输入姓名…" autocomplete="off" spellcheck="false" aria-describedby="editorHint">
+        <span class="char-count"><span id="editorCount">0</span>/16</span>
+      </div>
+      <p class="editor-hint" id="editorHint"><kbd>Enter</kbd> 保存 <span>·</span> <kbd>Esc</kbd> 取消 <span>·</span> 最多 16 个字</p>
+
+      <div class="editor-actions">
+        <button type="button" class="btn btn-danger-ghost" id="btnClearSeat">清空此工位</button>
+        <span class="spacer" aria-hidden="true"></span>
+        <button type="button" class="btn btn-ghost" id="btnCancelEdit">取消</button>
+        <button type="button" class="btn btn-ghost" id="btnSaveNext">保存并下一个</button>
+        <button type="submit" class="btn btn-primary" id="btnSaveSeat">保存名字</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 数据说明弹窗 -->
+  <div class="modal-layer" id="helpLayer" hidden>
+    <div class="modal-backdrop" data-close-help></div>
+    <section class="help-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <button type="button" class="modal-x" data-close-help aria-label="关闭数据说明">×</button>
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>HOW IT WORKS</p>
+      <h2 id="helpTitle">数据与使用说明</h2>
+      <p class="help-lead">这是一个纯静态网页：不需要服务器，也没有后台数据库。把下面四件事弄明白，用起来就不会踩坑。</p>
+      <div class="help-list">
+        <div class="help-item">
+          <span class="help-num">01</span>
+          <div>
+            <h3>名字保存在哪里？</h3>
+            <p><b>公开名单</b>来自 GitHub 仓库里的 <code>roster.json</code>，每次打开页面都会读取最新版本，所以管理员更新并推送后，所有人刷新就能看到。你在页面上点工位改的名字属于<b>本机改动</b>，会先保存在当前设备的浏览器里（<code>localStorage</code>），刷新后还在；等管理员发布下一版公开名单时，会以仓库版本为准覆盖本机改动。重要改动建议先点「导出备份」。</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-num">02</span>
+          <div>
+            <h3>发到 GitHub Pages 后，大家看到的是同一份吗？</h3>
+            <p><b>公开名单是同一份：</b>大家打开页面都会自动读取仓库里最新的 <code>roster.json</code>，管理员推送新版本后，刷新页面就是新名单。但各人在自己浏览器里临时改的名字只存在本机，<b>不会实时同步给别人</b>——A 改了一个名字，B 不会自动出现，直到下一次公开名单更新把它覆盖。想临时发给同事看当前状态，可以点「分享快照」把名单打包进链接里发出去，对方打开就能看到当时的名单，但同样不是实时协作。要实现多人实时同步，需要另接一个共享后端。</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-num">03</span>
+          <div>
+            <h3>能顺便看到每台电脑的硬件信息吗？</h3>
+            <p>不能。浏览器有安全沙箱，网页读不到其他电脑的 CPU、内存、磁盘、进程，也读不到本机的这些信息。你之前 AntCut 看板「监控」栏能显示，是因为每台电脑上都跑了 Worker 程序，把心跳和硬件指标上报到网络共享的「驿站」，再由看板服务读取；GitHub Pages 既没有这个服务，也访问不到你的共享盘。</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-num">04</span>
+          <div>
+            <h3>放到网上，谁都能看到吗？</h3>
+            <p>GitHub Pages 是公开网页（仓库设为私有，Pages 也未必私有；只有部分企业版方案支持访问控制）。任何拿到链接的人都能看到页面上的姓名，所以不要往里面放手机号、身份证等敏感信息。想加访问密码，同样需要后端或额外的身份验证服务。</p>
+          </div>
+        </div>
+      </div>
+      <div class="help-foot">
+        <small>小提示：按 <span class="kbd">/</span> 可以快速搜索姓名或工位号</small>
+        <button type="button" class="btn btn-primary" data-close-help>我知道了</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 确认弹窗 -->
+  <div class="modal-layer" id="confirmLayer" hidden>
+    <div class="modal-backdrop" data-close-confirm></div>
+    <section class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <h2 id="confirmTitle">确认操作</h2>
+      <p id="confirmMessage"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-ghost" id="confirmCancel">取消</button>
+        <button type="button" class="btn btn-primary" id="confirmOk">确定</button>
+      </div>
+    </section>
+  </div>
+
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  <div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
