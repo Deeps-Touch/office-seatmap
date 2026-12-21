@@ -14,7 +14,24 @@
     { band: 'band-d', seats: [21, 22, 23, 24, 25] }
   ];
 
-  // 示例只用于演示版式，留了 6 个空位展示“空位”状态
+  // 岗位：剪辑（蓝）、AI剪辑（紫）、文案（橙）。只用于样式映射，数据里的岗位文字仍以 roster.json 为准
+  var ROLE_META = {
+    '剪辑': { key: 'edit' },
+    'AI剪辑': { key: 'ai' },
+    '文案': { key: 'copy' }
+  };
+
+  // 仅用于「填入示例」时给示例姓名配上岗位，正式岗位来自 roster.json
+  var ROLE_BY_SEAT = {
+    1: 'AI剪辑', 2: 'AI剪辑', 3: 'AI剪辑', 4: 'AI剪辑', 5: 'AI剪辑',
+    6: '剪辑', 7: '剪辑', 8: '剪辑', 9: 'AI剪辑',
+    10: '剪辑', 11: '剪辑', 12: '剪辑', 13: '文案',
+    14: '剪辑', 15: '剪辑', 16: '剪辑', 17: '文案',
+    18: '剪辑', 19: '剪辑', 20: '剪辑', 21: 'AI剪辑',
+    22: '文案', 23: '文案', 24: '文案', 25: '文案'
+  };
+
+  // 示例只用于演示版式，留了 7 个空位展示“空位”状态
   var DEMO = {
     1: '林小满', 2: '周予安', 3: '陈一鸣',
     5: '江野', 6: '顾南乔', 7: '许知意',
@@ -26,6 +43,7 @@
 
   var state = {
     seats: {},
+    roles: {},
     updatedAt: null,
     storageOk: true,
     remoteSig: ''
@@ -88,6 +106,7 @@
     editorNo: $('editorNo'),
     editorStatus: $('editorStatus'),
     editorStatusText: $('editorStatusText'),
+    editorRole: $('editorRole'),
     editorTitle: $('editorTitle'),
     editorSub: $('editorSub'),
     editorInput: $('editorInput'),
@@ -151,6 +170,36 @@
     return out;
   }
 
+  function roleKey(role) {
+    var meta = ROLE_META[role];
+    return meta ? meta.key : '';
+  }
+
+  function sanitizeRoles(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (var n = 1; n <= TOTAL; n++) {
+      var v = raw[n];
+      if (typeof v !== 'string') {
+        var sv = raw[String(n)];
+        if (typeof sv === 'string') v = sv; else continue;
+      }
+      v = v.trim();
+      if (ROLE_META[v]) out[n] = v;
+    }
+    return out;
+  }
+
+  function orderedRolesFrom(rolesObj) {
+    var out = {};
+    for (var n = 1; n <= TOTAL; n++) {
+      if (rolesObj[n]) out[n] = rolesObj[n];
+    }
+    return out;
+  }
+
+  function orderedRoles() { return orderedRolesFrom(state.roles); }
+
   function filledCount() { return Object.keys(state.seats).length; }
 
   function fmtSaved(ts) {
@@ -193,6 +242,7 @@
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         state.seats = {};
+        state.roles = {};
         state.updatedAt = null;
         state.remoteSig = '';
         return;
@@ -200,6 +250,7 @@
       var data = JSON.parse(raw);
       var parsed = sanitizeSeats(data && data.seats ? data.seats : data);
       state.seats = parsed.seats;
+      state.roles = sanitizeRoles(data && data.roles ? data.roles : null);
       state.updatedAt = Number(data && data.updatedAt) || null;
       state.remoteSig = (data && typeof data.remoteSig === 'string') ? data.remoteSig : '';
       if (!state.updatedAt && parsed.count) state.updatedAt = Date.now();
@@ -207,6 +258,7 @@
     } catch (err) {
       if (err && err.name === 'SyntaxError') {
         state.seats = {};
+        state.roles = {};
         state.updatedAt = null;
         state.remoteSig = '';
       } else {
@@ -222,7 +274,8 @@
         v: 1,
         updatedAt: state.updatedAt,
         remoteSig: state.remoteSig || '',
-        seats: orderedSeats()
+        seats: orderedSeats(),
+        roles: orderedRoles()
       }));
       state.storageOk = true;
     } catch (err) {
@@ -234,12 +287,12 @@
 
   /* ── 公开名单（GitHub 仓库里的 roster.json） ───────────────────────── */
 
-  function rosterSignature(version, seatsObj) {
+  function rosterSignature(version, seatsObj, rolesObj) {
     var ordered = {};
     for (var n = 1; n <= TOTAL; n++) {
       if (seatsObj[n]) ordered[n] = seatsObj[n];
     }
-    return String(version) + '|' + JSON.stringify(ordered);
+    return String(version) + '|' + JSON.stringify(ordered) + '|' + JSON.stringify(orderedRolesFrom(rolesObj || {}));
   }
 
   function updateStoreNote(hasOfficial, version, count) {
@@ -267,12 +320,13 @@
       if (!data || typeof data !== 'object' || Array.isArray(data)) return;
       var version = Number(data.version) || 0;
       var parsed = sanitizeSeats(data.seats);
+      var roles = sanitizeRoles(data.roles);
       // 仓库里还是空白占位名单（version 0 且没人名）时，不覆盖大家在本机手填的内容
       if (version <= 0 && parsed.count === 0) {
         if (!options.baselineOnly) updateStoreNote(false, 0, 0);
         return;
       }
-      var sig = rosterSignature(version, parsed.seats);
+      var sig = rosterSignature(version, parsed.seats, roles);
 
       // 正在看分享快照时：只记下当前官方版本号，不覆盖快照；
       // 这样刷新后仍是快照，等官方发布下一版才会被新官方名单覆盖。
@@ -287,6 +341,7 @@
       updateStoreNote(true, version, parsed.count);
       if (sig !== state.remoteSig) {
         state.seats = parsed.seats;
+        state.roles = roles;
         state.remoteSig = sig;
         persist();
         renderAll();
@@ -325,6 +380,7 @@
               '<span class="seat-no">' + padSeat(n) + '</span>' +
             '</span>' +
             '<span class="led" aria-hidden="true"></span>' +
+            '<span class="seat-role" aria-hidden="true"></span>' +
           '</span>' +
           '<span class="seat-name is-empty">空位</span>' +
           '<span class="seat-sub">点击登记</span>';
@@ -340,7 +396,16 @@
     var btn = seatEls[n];
     if (!btn) return;
     var name = state.seats[n] || '';
+    var role = name ? (state.roles[n] || '') : '';
+    var rk = roleKey(role);
+
     btn.classList.toggle('is-filled', !!name);
+    btn.classList.remove('role-edit', 'role-ai', 'role-copy');
+    btn.classList.toggle('has-role', !!rk);
+    if (rk) btn.classList.add('role-' + rk);
+
+    var roleEl = btn.querySelector('.seat-role');
+    if (roleEl) roleEl.textContent = rk ? role : '';
 
     var nameEl = btn.querySelector('.seat-name');
     var subEl = btn.querySelector('.seat-sub');
@@ -356,8 +421,9 @@
     nameEl.textContent = name || '空位';
     subEl.textContent = name ? '点击改名' : '点击登记';
 
-    btn.title = '工位 ' + padSeat(n) + (name ? ' · ' + name : ' · 空位') + '（点击' + (name ? '改名' : '登记') + '）';
-    btn.setAttribute('aria-label', '工位 ' + padSeat(n) + '，' + (name || '空位') + '，点击' + (name ? '修改' : '登记') + '姓名');
+    var roleText = rk ? ' · ' + role : '';
+    btn.title = '工位 ' + padSeat(n) + (name ? ' · ' + name + roleText : ' · 空位') + '（点击' + (name ? '改名' : '登记') + '）';
+    btn.setAttribute('aria-label', '工位 ' + padSeat(n) + '，' + (name || '空位') + (rk ? '，' + role : '') + '，点击' + (name ? '修改' : '登记') + '姓名');
   }
 
   function buildRoster() {
@@ -366,9 +432,11 @@
     var frag = document.createDocumentFragment();
     for (var n = 1; n <= TOTAL; n++) {
       var name = state.seats[n] || '';
+      var role = name ? (state.roles[n] || '') : '';
+      var rk = roleKey(role);
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'roster-item ' + (name ? 'is-filled' : 'is-empty');
+      btn.className = 'roster-item ' + (name ? 'is-filled' : 'is-empty') + (rk ? ' role-' + rk : '');
       btn.dataset.seat = String(n);
 
       var no = document.createElement('span');
@@ -384,7 +452,8 @@
       dot.setAttribute('aria-hidden', 'true');
 
       btn.append(no, nm, dot);
-      btn.setAttribute('aria-label', '工位 ' + padSeat(n) + '，' + (name || '空位') + '，点击' + (name ? '修改' : '登记'));
+      btn.title = '工位 ' + padSeat(n) + (name ? ' · ' + name + (rk ? ' · ' + role : '') : ' · 空位');
+      btn.setAttribute('aria-label', '工位 ' + padSeat(n) + '，' + (name || '空位') + (rk ? '，' + role : '') + '，点击' + (name ? '修改' : '登记'));
       frag.appendChild(btn);
     }
     el.roster.replaceChildren(frag);
@@ -439,8 +508,9 @@
     el.roster.querySelectorAll('.roster-item').forEach(function (item) {
       var n = Number(item.dataset.seat);
       var name = (state.seats[n] || '').toLowerCase();
+      var role = name ? (state.roles[n] || '').toLowerCase() : '';
       var seatHit = isSeatQuery && (String(n) === q || padSeat(n) === q);
-      var hit = !q || name.indexOf(q) !== -1 || seatHit;
+      var hit = !q || name.indexOf(q) !== -1 || role.indexOf(q) !== -1 || seatHit;
       item.hidden = !hit;
       item.classList.toggle('is-match', !!q && hit);
       if (hit) matched++;
@@ -449,8 +519,9 @@
     for (var n = 1; n <= TOTAL; n++) {
       var btn = seatEls[n];
       var name = (state.seats[n] || '').toLowerCase();
+      var role = name ? (state.roles[n] || '').toLowerCase() : '';
       var seatHit = isSeatQuery && (String(n) === q || padSeat(n) === q);
-      var hit = !q || name.indexOf(q) !== -1 || seatHit;
+      var hit = !q || name.indexOf(q) !== -1 || role.indexOf(q) !== -1 || seatHit;
       btn.classList.toggle('is-match', !!q && hit);
       btn.classList.toggle('is-dim', !!q && !hit);
     }
@@ -624,6 +695,12 @@
     el.editorStatus.classList.toggle('is-filled', !!name);
     el.editorStatusText.textContent = name ? '已登记 · 点击可改名' : '空位 · 等待登记';
 
+    var role = name ? (state.roles[seat] || '') : '';
+    var rk = roleKey(role);
+    el.editorRole.className = 'editor-role' + (rk ? ' role-' + rk : '');
+    el.editorRole.textContent = rk ? role : '';
+    el.editorRole.hidden = !rk;
+
     el.editorInput.value = name;
     el.editorCount.textContent = String(Array.from(name).length);
     el.btnClearSeat.disabled = !name;
@@ -663,8 +740,12 @@
       return;
     }
 
-    if (value) state.seats[seat] = value;
-    else delete state.seats[seat];
+    if (value) {
+      state.seats[seat] = value;
+    } else {
+      delete state.seats[seat];
+      delete state.roles[seat];
+    }
 
     persist();
     renderAll();
@@ -685,6 +766,7 @@
     var seat = editingSeat;
     if (!state.seats[seat]) return;
     delete state.seats[seat];
+    delete state.roles[seat];
     persist();
     renderAll();
     closeEditor();
@@ -715,7 +797,8 @@
       exportedAt: new Date().toISOString(),
       total: TOTAL,
       filled: filled,
-      seats: orderedSeats()
+      seats: orderedSeats(),
+      roles: orderedRoles()
     };
     downloadFile('工位名单_' + dateStamp() + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
     toast(filled ? '已导出 JSON 备份（' + filled + ' 个姓名）' : '已导出空白备份');
@@ -727,18 +810,20 @@
   }
 
   function exportCSV() {
-    var rows = [['工位号', '姓名', '状态']];
+    var rows = [['工位号', '姓名', '岗位', '状态']];
     for (var n = 1; n <= TOTAL; n++) {
       var name = state.seats[n] || '';
-      rows.push([padSeat(n), name, name ? '已登记' : '空位']);
+      var role = name ? (state.roles[n] || '') : '';
+      rows.push([padSeat(n), name, role, name ? '已登记' : '空位']);
     }
     var csv = '\uFEFF' + rows.map(function (row) { return row.map(csvCell).join(','); }).join('\r\n');
     downloadFile('工位名单_' + dateStamp() + '.csv', csv, 'text/csv;charset=utf-8');
     toast('已导出 CSV 名单，可直接用 Excel 打开');
   }
 
-  function applyImportedSeats(seats, count) {
+  function applyImportedSeats(seats, count, roles) {
     state.seats = seats;
+    state.roles = roles || {};
     persist();
     renderAll();
     toast(count ? '已导入 ' + count + ' 个工位姓名' : '已导入空白名单');
@@ -774,8 +859,9 @@
       }
 
       var parsed = sanitizeSeats(rawSeats);
+      var parsedRoles = sanitizeRoles(data.roles);
       var before = filledCount();
-      var apply = function () { applyImportedSeats(parsed.seats, parsed.count); };
+      var apply = function () { applyImportedSeats(parsed.seats, parsed.count, parsedRoles); };
 
       if (before > 0) {
         openConfirm({
@@ -796,7 +882,7 @@
   /* ── 分享快照（只读数据打包进链接，打开即载入） ────────────────────── */
 
   function encodeSnapshot() {
-    var payload = { v: 1, t: Date.now(), s: orderedSeats() };
+    var payload = { v: 1, t: Date.now(), s: orderedSeats(), r: orderedRoles() };
     var bytes = new TextEncoder().encode(JSON.stringify(payload));
     var bin = '';
     for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -818,7 +904,8 @@
       var payload = JSON.parse(new TextDecoder().decode(bytes));
       var raw = payload && payload.s ? payload.s : (payload && payload.seats ? payload.seats : null);
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-      return sanitizeSeats(raw).seats;
+      var rawRoles = payload && payload.r ? payload.r : (payload && payload.roles ? payload.roles : null);
+      return { seats: sanitizeSeats(raw).seats, roles: sanitizeRoles(rawRoles) };
     } catch (err) {
       return undefined;
     }
@@ -841,10 +928,11 @@
     options = options || {};
     var snapshot = readSnapshotFromHash();
     if (snapshot && typeof snapshot === 'object') {
-      state.seats = snapshot;
+      state.seats = snapshot.seats;
+      state.roles = snapshot.roles;
       persist();
       clearHash();
-      showSnapshotBanner(Object.keys(snapshot).length);
+      showSnapshotBanner(Object.keys(snapshot.seats).length);
       renderAll();
       if (!options.quiet) toast('已载入分享快照');
       return true;
@@ -904,8 +992,13 @@
 
   function applyDemo() {
     var demo = {};
-    Object.keys(DEMO).forEach(function (k) { demo[k] = DEMO[k]; });
+    var demoRoles = {};
+    Object.keys(DEMO).forEach(function (k) {
+      demo[k] = DEMO[k];
+      if (ROLE_BY_SEAT[k]) demoRoles[k] = ROLE_BY_SEAT[k];
+    });
     state.seats = demo;
+    state.roles = demoRoles;
     persist();
     renderAll();
     toast('已填入 18 个示例姓名，点击任意工位就能改成真实姓名。');
@@ -933,6 +1026,7 @@
       danger: true,
       onConfirm: function () {
         state.seats = {};
+        state.roles = {};
         persist();
         renderAll();
         toast('已清空全部工位，可以重新开始登记了。');

@@ -273,7 +273,7 @@
           <li><i class="lg lg-chair" aria-hidden="true"></i><span><b>粉色斜线</b> = 座椅区</span></li>
           <li><i class="lg lg-number" aria-hidden="true">07</i><span><b>黄色编号</b> = 工位号</span></li>
           <li><i class="lg lg-wall" aria-hidden="true"></i><span><b>白色边线</b> = 墙面</span></li>
-          <li><i class="lg lg-mon is-filled" aria-hidden="true"><svg viewBox="0 0 20 15" fill="none"><rect x="1.5" y="1.5" width="17" height="10" rx="2.2" stroke="currentColor" stroke-width="1.8" fill="rgba(56,189,248,.5)"/><path d="M10 11.5V14M6.5 14h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i><span><b>青蓝显示器</b> = 已登记</span></li>
+          <li><i class="lg lg-roles" aria-hidden="true"><b></b><b></b><b></b></i><span><b>蓝紫橙</b> = 剪辑 / AI剪辑 / 文案</span></li>
           <li><i class="lg lg-mon" aria-hidden="true"><svg viewBox="0 0 20 15" fill="none"><rect x="1.5" y="1.5" width="17" height="10" rx="2.2" stroke="currentColor" stroke-width="1.8" fill="rgba(120,140,170,.12)"/><path d="M10 11.5V14M6.5 14h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i><span><b>灰色显示器</b> = 空位</span></li>
           <li><i class="lg lg-door" aria-hidden="true"></i><span><b>红色门弧</b> = 门口</span></li>
           <li><i class="lg lg-window" aria-hidden="true"></i><span><b>青色亮线</b> = 窗户</span></li>
@@ -294,6 +294,7 @@
       <div class="editor-top">
         <span class="editor-no" id="editorNo">NO. 01</span>
         <span class="editor-status" id="editorStatus"><i aria-hidden="true"></i><span id="editorStatusText">空位 · 等待登记</span></span>
+        <span class="editor-role" id="editorRole" hidden></span>
       </div>
       <h2 id="editorTitle">给 01 号工位填个名字</h2>
       <p class="editor-sub" id="editorSub">这台电脑是谁在用？填好名字后按 Enter 保存。</p>
@@ -328,7 +329,7 @@
           <span class="help-num">01</span>
           <div>
             <h3>名字保存在哪里？</h3>
-            <p><b>公开名单</b>来自 GitHub 仓库里的 <code>roster.json</code>，每次打开页面都会读取最新版本，所以管理员更新并推送后，所有人刷新就能看到。你在页面上点工位改的名字属于<b>本机改动</b>，会先保存在当前设备的浏览器里（<code>localStorage</code>），刷新后还在；等管理员发布下一版公开名单时，会以仓库版本为准覆盖本机改动。重要改动建议先点「导出备份」。</p>
+            <p><b>公开名单和岗位</b>来自 GitHub 仓库里的 <code>roster.json</code>，每次打开页面都会读取最新版本，所以管理员更新并推送后，所有人刷新就能看到。你在页面上点工位改的名字属于<b>本机改动</b>，会先保存在当前设备的浏览器里（<code>localStorage</code>），刷新后还在；等管理员发布下一版公开名单时，会以仓库版本为准覆盖本机改动。重要改动建议先点「导出备份」。</p>
           </div>
         </div>
         <div class="help-item">
