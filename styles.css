@@ -331,7 +331,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .occ-ring::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #0b1628; }
 .occ-ring span { position: relative; font: 600 11.5px/1 var(--mono); color: var(--ink-2); }
 
-.tick-track { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin: 0 2px 9px; }
+.tick-track { display: grid; grid-template-columns: repeat(25, 1fr); gap: 3px; margin: 0 2px 9px; }
 .tick-track i { height: 5px; border-radius: 3px; background: rgba(148, 180, 220, .14); transition: background .25s, box-shadow .25s; }
 .tick-track i.on { background: linear-gradient(90deg, #38bdf8, #7dd3fc); box-shadow: 0 0 8px rgba(56, 189, 248, .45); }
 
@@ -794,7 +794,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .band-a { top: 9.009%; height: 9.369%; }
 .band-b { top: 25.405%; height: 19.099%; grid-template-rows: repeat(2, minmax(0, 1fr)); }
 .band-c { top: 51.532%; height: 19.099%; grid-template-rows: repeat(2, minmax(0, 1fr)); }
-.band-d { top: 77.658%; height: 9.369%; }
+.band-d { top: 77.658%; height: 9.369%; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 /* 单个工位 */
 .seat {
@@ -818,7 +818,10 @@ button { -webkit-tap-highlight-color: transparent; }
   overflow: hidden;
   transition: background .18s, box-shadow .18s, opacity .2s, filter .2s;
 }
-.seat:nth-child(4n) { border-right: 0; }
+.band-a .seat:nth-child(4n),
+.band-b .seat:nth-child(4n),
+.band-c .seat:nth-child(4n) { border-right: 0; }
+.band-d .seat:nth-child(5n) { border-right: 0; }
 .band-b .seat:nth-child(-n + 4),
 .band-c .seat:nth-child(-n + 4) { border-bottom: 1px solid rgba(148, 197, 255, .12); }
 
@@ -928,6 +931,22 @@ button { -webkit-tap-highlight-color: transparent; }
   .seat-name { font-size: clamp(12px, 3.1cqw, 15px); }
   .seat-name.len-mid { font-size: clamp(11px, 2.65cqw, 14px); }
   .seat-name.len-small { font-size: clamp(10px, 2.2cqw, 12.5px); }
+
+  /* 末排 5 台，格子更窄：手机上也保证姓名完整显示，不省略 */
+  .band-d .seat { padding-left: 2px; padding-right: 2px; }
+  .band-d .seat-top { padding: 0; }
+  .band-d .seat-id { gap: 2px; }
+  .band-d .seat-name { font-size: clamp(9.5px, 2.95cqw, 13px); letter-spacing: 0; }
+  .band-d .seat-name.len-mid { font-size: clamp(9px, 2.5cqw, 11px); }
+  .band-d .seat-name.len-small { font-size: clamp(8.5px, 2.2cqw, 10.5px); }
+}
+
+/* 320px 左右的超窄手机：再收半号字，避免「AI剪辑1」这类 5 字符姓名被省略 */
+@container plan (max-width: 350px) {
+  .seat-name.len-mid { font-size: 10.5px; }
+  .band-d .seat-name { font-size: 9px; }
+  .band-d .seat-name.len-mid { font-size: 8.5px; letter-spacing: 0; }
+  .band-d .seat-name.len-small { font-size: 8px; }
 }
 
 /* ── 平面图底部：图例 ─────────────────────────────────────────────────── */
@@ -1208,7 +1227,7 @@ button { -webkit-tap-highlight-color: transparent; }
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .stage { order: 1; }
   .side { order: 2; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
-  .roster { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 300px; }
+  .roster { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 336px; }
   .store-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .plan { width: min(100%, clamp(540px, 66vh, 680px)); }
 }

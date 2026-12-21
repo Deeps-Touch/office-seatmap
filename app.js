@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  var TOTAL = 24;
+  var TOTAL = 25;
   var MAX_NAME = 16;
   var STORAGE_KEY = 'seatmap.office.v1';
 
@@ -11,7 +11,7 @@
     { band: 'band-a', seats: [1, 2, 3, 4] },
     { band: 'band-b', seats: [5, 6, 7, 8, 9, 10, 11, 12] },
     { band: 'band-c', seats: [13, 14, 15, 16, 17, 18, 19, 20] },
-    { band: 'band-d', seats: [21, 22, 23, 24] }
+    { band: 'band-d', seats: [21, 22, 23, 24, 25] }
   ];
 
   // 示例只用于演示版式，留了 6 个空位展示“空位”状态
@@ -257,7 +257,8 @@
     }
   }
 
-  function syncPublishedRoster() {
+  function syncPublishedRoster(options) {
+    options = options || {};
     if (window.location.protocol === 'file:' || typeof window.fetch !== 'function') return;
     fetch('roster.json?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -268,10 +269,21 @@
       var parsed = sanitizeSeats(data.seats);
       // 仓库里还是空白占位名单（version 0 且没人名）时，不覆盖大家在本机手填的内容
       if (version <= 0 && parsed.count === 0) {
-        updateStoreNote(false, 0, 0);
+        if (!options.baselineOnly) updateStoreNote(false, 0, 0);
         return;
       }
       var sig = rosterSignature(version, parsed.seats);
+
+      // 正在看分享快照时：只记下当前官方版本号，不覆盖快照；
+      // 这样刷新后仍是快照，等官方发布下一版才会被新官方名单覆盖。
+      if (options.baselineOnly) {
+        if (sig !== state.remoteSig) {
+          state.remoteSig = sig;
+          persist();
+        }
+        return;
+      }
+
       updateStoreNote(true, version, parsed.count);
       if (sig !== state.remoteSig) {
         state.seats = parsed.seats;
@@ -336,7 +348,7 @@
     var cls = 'seat-name';
     if (name) {
       if (len > 8) cls += ' len-small';
-      else if (len > 5) cls += ' len-mid';
+      else if (len > 4) cls += ' len-mid';
     } else {
       cls += ' is-empty';
     }
@@ -396,8 +408,8 @@
       if (topTick) topTick.classList.toggle('on', on);
     }
 
-    if (filled === 0) el.occNote.textContent = '还有 24 个空位，等名字亮起来。';
-    else if (filled === TOTAL) el.occNote.textContent = '全员已登记，24 个工位都有名字了。';
+    if (filled === 0) el.occNote.textContent = '还有 ' + TOTAL + ' 个空位，等名字亮起来。';
+    else if (filled === TOTAL) el.occNote.textContent = '全员已登记，' + TOTAL + ' 个工位都有名字了。';
     else el.occNote.textContent = '还有 ' + (TOTAL - filled) + ' 个空位待登记，点图上任意工位继续。';
 
     el.btnDemoInline.hidden = filled !== 0;
@@ -448,8 +460,8 @@
       for (var k = 1; k <= TOTAL; k++) seatEls[k].classList.remove('is-dim');
     }
 
-    if (q) el.rosterMeta.textContent = '匹配 ' + matched + ' / 24';
-    else el.rosterMeta.textContent = filledCount() ? '已登记 ' + filledCount() + ' / 24' : '24 个工位';
+    if (q) el.rosterMeta.textContent = '匹配 ' + matched + ' / ' + TOTAL;
+    else el.rosterMeta.textContent = filledCount() ? '已登记 ' + filledCount() + ' / ' + TOTAL : TOTAL + ' 个工位';
 
     el.rosterEmpty.hidden = !(q && matched === 0);
     el.searchClear.hidden = raw.length === 0;
@@ -465,7 +477,7 @@
       el.rosterMore.setAttribute('aria-expanded', 'true');
     } else if (scrollable) {
       el.rosterMore.hidden = false;
-      el.rosterMore.innerHTML = '展开全部 24 个工位 <span aria-hidden="true">↓</span>';
+      el.rosterMore.innerHTML = '展开全部 ' + TOTAL + ' 个工位 <span aria-hidden="true">↓</span>';
       el.rosterMore.setAttribute('aria-expanded', 'false');
     } else {
       el.rosterMore.hidden = true;
@@ -754,10 +766,10 @@
       var rawSeats = hasSeatsObject ? data.seats : data;
       var looksLikeMap = !!rawSeats && typeof rawSeats === 'object' && !Array.isArray(rawSeats);
       var hasSeatKey = looksLikeMap && Object.keys(rawSeats).some(function (k) {
-        return /^(?:[1-9]|1\d|2[0-4])$/.test(k);
+        return /^\d+$/.test(k) && Number(k) >= 1 && Number(k) <= TOTAL;
       });
       if (!hasSeatsObject && !hasSeatKey) {
-        toast('没有在文件里找到 1–24 号工位数据。', 'error');
+        toast('没有在文件里找到 1–' + TOTAL + ' 号工位数据。', 'error');
         return;
       }
 
@@ -915,7 +927,7 @@
     var before = filledCount();
     if (!before) return;
     openConfirm({
-      title: '清空全部 24 个工位？',
+      title: '清空全部 ' + TOTAL + ' 个工位？',
       message: '当前已登记的 ' + before + ' 个姓名都会从本机浏览器中移除，此操作不可撤销。建议先点「导出备份」留一份。',
       confirmText: '全部清空',
       danger: true,
@@ -1112,8 +1124,8 @@
     bindEvents();
     updateFullscreenLabel();
 
-    // 打开的是分享快照时，本次先以快照为准；没有快照则同步仓库里的公开名单
-    if (!loadedSnapshot) syncPublishedRoster();
+    // 普通打开：同步仓库公开名单；打开的是分享快照：只记录官方版本基线，不覆盖快照
+    syncPublishedRoster({ baselineOnly: loadedSnapshot });
 
     if (loadedSnapshot) window.setTimeout(function () { toast('已载入分享快照'); }, 350);
   }

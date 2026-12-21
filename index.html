@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>工位图鉴 · 办公区座位图</title>
-  <meta name="description" content="一张可以手动改名的办公区工位平面图：24 个电脑工位，点一下就能登记或修改使用人，数据自动保存在本机浏览器。">
+  <meta name="description" content="一张可以手动改名的办公区工位平面图：25 个电脑工位（末排 5 台），点一下就能登记或修改使用人，数据自动保存在本机浏览器。">
   <meta name="theme-color" content="#050a13">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
@@ -29,7 +29,7 @@
     </a>
 
     <div class="top-progress" aria-label="登记进度">
-      <div class="top-progress-text"><span>已登记</span><b id="topCount">0</b><span>/ 24</span></div>
+      <div class="top-progress-text"><span>已登记</span><b id="topCount">0</b><span>/ 25</span></div>
       <div class="top-ticks" id="topTicks" aria-hidden="true"></div>
     </div>
 
@@ -57,13 +57,13 @@
 
         <div class="occupancy" aria-label="工位登记情况">
           <div class="occ-main">
-            <div class="occ-number"><span id="fillCount">0</span><small>/ 24</small></div>
+            <div class="occ-number"><span id="fillCount">0</span><small>/ 25</small></div>
             <div class="occ-label">个工位已登记</div>
           </div>
           <div class="occ-ring" id="occRing" style="--p:0" aria-hidden="true"><span id="occPct">0%</span></div>
         </div>
         <div class="tick-track" id="tickTrack" aria-hidden="true"></div>
-        <p class="occ-note" id="occNote">还有 24 个空位，等名字亮起来。</p>
+        <p class="occ-note" id="occNote">还有 25 个空位，等名字亮起来。</p>
         <button type="button" class="inline-demo" id="btnDemoInline">没想好？先填入示例看看 <span aria-hidden="true">→</span></button>
 
         <label class="search-box" for="searchInput">
@@ -75,10 +75,10 @@
 
         <div class="roster-head">
           <h2>人员名录</h2>
-          <span class="muted" id="rosterMeta">24 个工位</span>
+          <span class="muted" id="rosterMeta">25 个工位</span>
         </div>
         <div class="roster" id="roster" role="group" aria-label="全部工位名录"></div>
-        <button type="button" class="roster-more" id="rosterMore" aria-expanded="false" aria-controls="roster" hidden>展开全部 24 个工位 <span aria-hidden="true">↓</span></button>
+        <button type="button" class="roster-more" id="rosterMore" aria-expanded="false" aria-controls="roster" hidden>展开全部 25 个工位 <span aria-hidden="true">↓</span></button>
         <p class="roster-empty" id="rosterEmpty" hidden>没有找到匹配的姓名或工位号。</p>
       </section>
 
@@ -124,7 +124,7 @@
       <header class="stage-head">
         <div>
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>FLOOR PLAN · 01</p>
-          <h2 id="stageTitle">办公区平面图 <span class="stage-count">24 个工位 · 4 列 × 6 排</span></h2>
+          <h2 id="stageTitle">办公区平面图 <span class="stage-count">25 个工位 · 末排 5 台</span></h2>
         </div>
         <div class="stage-actions">
           <span class="stage-hint-inline"><i aria-hidden="true"></i>点击工位直接改名</span>
@@ -137,9 +137,9 @@
 
       <div class="plan-outer">
         <span class="margin-note margin-note-left" aria-hidden="true">SEATMAP · 2026 · DIGITAL BLUEPRINT</span>
-        <span class="margin-note margin-note-right" aria-hidden="true">24 SEATS · 4 COLUMNS · 6 ROWS</span>
+        <span class="margin-note margin-note-right" aria-hidden="true">25 SEATS · LAST ROW × 5</span>
 
-        <div class="plan" id="plan" role="group" tabindex="-1" aria-label="办公区平面图，共 24 个电脑工位">
+        <div class="plan" id="plan" role="group" tabindex="-1" aria-label="办公区平面图，共 25 个电脑工位，末排 5 台">
           <svg class="plan-art" viewBox="0 0 1000 1110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
             <defs>
               <linearGradient id="roomG" x1="0" y1="0" x2="0" y2="1">
@@ -263,7 +263,7 @@
           <div class="band band-a" data-band="A" role="group" aria-label="第一组工位：1 到 4 号"></div>
           <div class="band band-b" data-band="B" role="group" aria-label="第二组工位：5 到 12 号"></div>
           <div class="band band-c" data-band="C" role="group" aria-label="第三组工位：13 到 20 号"></div>
-          <div class="band band-d" data-band="D" role="group" aria-label="第四组工位：21 到 24 号"></div>
+          <div class="band band-d" data-band="D" role="group" aria-label="第四组工位：21 到 25 号，末排 5 台"></div>
         </div>
       </div>
 
