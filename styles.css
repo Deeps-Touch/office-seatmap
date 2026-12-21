@@ -1256,6 +1256,108 @@ button { -webkit-tap-highlight-color: transparent; }
 .help-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .help-foot small { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font-size: 11px; }
 
+/* 剪辑制作序号表（绿色可编辑表格 + 截图 / 表格复制） */
+.crew-card {
+  position: relative;
+  width: min(940px, 100%);
+  max-height: min(92vh, 980px);
+  overflow: auto;
+  padding: 24px 24px 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(125, 211, 252, .28);
+  background: linear-gradient(180deg, #0f1d33, #0a1527);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .66), inset 0 0 0 1px rgba(255, 255, 255, .03), 0 0 70px rgba(56, 189, 248, .08);
+  animation: popIn .24s cubic-bezier(.2, .8, .2, 1) both;
+}
+.crew-card::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(125, 211, 252, .78), transparent);
+}
+.crew-card h2 { margin: 0 30px 6px 0; color: #fff; font-size: 24px; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; }
+.crew-lead { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+
+.crew-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; }
+.crew-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.crew-actions .btn { height: 38px; }
+.crew-actions .btn-sm { height: 34px; }
+
+.crew-stage { padding: 2px 2px 4px; overflow-x: auto; }
+.crew-table { width: 100%; table-layout: fixed; border-collapse: collapse; background: transparent; }
+.crew-table col.col-name { width: 31%; }
+.crew-table col.col-tools { width: 86px; }
+.crew-cell { height: 54px; padding: 0; border: 1px solid #889b8a; background: #cce8cf; color: #000000; text-align: center; vertical-align: middle; }
+.crew-title-cell { height: 62px; padding: 4px 10px; }
+.crew-title-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; color: #000000; font-size: 32px; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+#crewTitlePrefix { flex: none; }
+.crew-project {
+  flex: none;
+  width: 8em;
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 6px;
+  outline: 0;
+  background: transparent;
+  color: #000000;
+  font: inherit;
+  line-height: 1.25;
+  caret-color: #000000;
+  transition: background .15s, box-shadow .15s;
+}
+.crew-project:hover { background: rgba(255, 255, 255, .2); }
+.crew-project:focus { background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 2px #2f6b2a; }
+.crew-measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; font: inherit; }
+.crew-head-cell { height: 54px; padding: 0 8px; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: .02em; }
+.crew-input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 50px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: #000000;
+  font: 600 26px/1.25 var(--font);
+  text-align: center;
+  caret-color: #000000;
+  transition: background .15s, box-shadow .15s;
+}
+.crew-input::placeholder { color: rgba(11, 18, 8, .32); font-weight: 500; font-size: .72em; letter-spacing: .02em; }
+.crew-input:hover { background: rgba(255, 255, 255, .2); }
+.crew-input:focus { background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 2px #2f6b2a; }
+.crew-tools-cell { padding: 0 0 0 7px; border: 0; background: transparent; vertical-align: middle; white-space: nowrap; }
+.crew-tools { display: flex; align-items: center; gap: 3px; height: 100%; }
+.crew-row-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(11, 20, 36, .66);
+  color: var(--muted);
+  font: 600 12px/1 var(--font);
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.crew-row-btn:hover:not(:disabled) { color: var(--ink); border-color: rgba(125, 211, 252, .4); background: rgba(19, 35, 58, .82); }
+.crew-row-btn.btn-del:hover:not(:disabled) { color: #ff9ba9; border-color: rgba(255, 95, 115, .46); background: rgba(255, 95, 115, .1); }
+.crew-row-btn:disabled { opacity: .28; cursor: not-allowed; }
+.crew-empty-cell { padding: 20px 12px !important; color: #33452b; font: 600 22px/1.3 var(--font); }
+.crew-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.crew-count { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+.crew-tip { color: var(--faint); }
+
 /* 确认弹窗 */
 .confirm-card { width: min(430px, 100%); padding: 24px 24px 20px; border-radius: 20px; }
 .confirm-card h2 { margin: 0 0 8px; color: #fff; font-size: 19px; font-weight: 800; line-height: 1.35; }
@@ -1381,13 +1483,35 @@ button { -webkit-tap-highlight-color: transparent; }
   .editor-actions .btn { width: 100%; padding: 0 8px; height: 40px; }
   .editor-hint { margin-bottom: 14px; }
 
+  #crewLayer { align-items: center; }
+  .crew-card { width: 100%; max-height: 92vh; padding: 20px 16px 14px; border-radius: 20px; }
+  .crew-card h2 { font-size: 21px; }
+  .crew-lead { margin-bottom: 12px; font-size: 12px; }
+  .crew-toolbar { gap: 8px; margin-bottom: 12px; }
+  .crew-actions { gap: 6px; }
+  .crew-actions .btn { height: 36px; padding: 0 11px; font-size: 12px; }
+  .crew-actions-sub .btn { height: 32px; padding: 0 10px; font-size: 11px; }
+  .crew-table col.col-name { width: 32%; }
+  .crew-table col.col-tools { width: 74px; }
+  .crew-cell { height: 50px; }
+  .crew-title-cell { height: 56px; padding: 3px 6px; }
+  .crew-title-wrap { font-size: clamp(19px, 5.8vw, 29px); }
+  .crew-head-cell { height: 50px; padding: 0 4px; font-size: clamp(20px, 5.6vw, 24px); }
+  .crew-input { min-height: 46px; padding: 5px 5px; font-size: clamp(18px, 5.1vw, 22px); }
+  .crew-tools-cell { padding-left: 5px; }
+  .crew-tools { gap: 2px; }
+  .crew-row-btn { width: 21px; height: 23px; border-radius: 6px; font-size: 11px; }
+  .crew-empty-cell { padding: 16px 8px !important; font-size: 19px; }
+  .crew-foot { margin-top: 8px; gap: 4px 12px; }
+  .crew-tip { font-size: 11px; }
+
   .help-card { width: 100%; max-height: 88vh; padding: 20px 16px 16px; border-radius: 20px; align-self: center; }
   .help-card h2 { font-size: 21px; }
   .help-item { padding: 11px 12px; gap: 10px; }
   .confirm-card { width: 100%; padding: 22px 18px 16px; align-self: center; }
 
   .toast-stack { bottom: 16px; }
-  body.modal-open .toast-stack { top: 68px; bottom: auto; }
+  body.modal-open .toast-stack { top: 14px; bottom: auto; }
 }
 
 @media (max-width: 420px) {

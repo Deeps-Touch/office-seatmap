@@ -41,9 +41,18 @@
     21: '谢云舒', 22: '何遇', 23: '孟夏'
   };
 
+  // 剪辑制作序号表（本地小工具）：默认 12 位剪辑人员，可增删改名、填序号、复制截图/表格
+  var CREW_KEY = 'seatmap.crew.v1';
+  var DEFAULT_PROJECT = '启境嘉年华';
+  var FALLBACK_CREW = ['袁强', '张子扬', '游志豪', '舒磊', '张瑶斌', '陈礼坤', '张术', '任谌标', '李龙霞', '刘轩', '万丽玲', '雷盈盈'];
+  var MAX_CREW_NAME = 16;
+  var MAX_CREW_NUM = 30;
+  var MAX_PROJECT = 24;
+
   var state = {
     seats: {},
     roles: {},
+    officialCrew: [],
     updatedAt: null,
     storageOk: true,
     remoteSig: ''
@@ -58,6 +67,9 @@
   var confirmReturnFocus = null;
   var helpReturnFocus = null;
   var composing = false;
+  var crewState = { project: DEFAULT_PROJECT, rows: [] };
+  var crewLoaded = false;
+  var crewReturnFocus = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -67,6 +79,7 @@
     savePill: $('savePill'),
     saveText: $('saveText'),
     btnExportTop: $('btnExportTop'),
+    btnCrew: $('btnCrew'),
     btnHelp: $('btnHelp'),
 
     fillCount: $('fillCount'),
@@ -117,6 +130,18 @@
     btnSaveSeat: $('btnSaveSeat'),
 
     helpLayer: $('helpLayer'),
+    crewLayer: $('crewLayer'),
+    crewCard: $('crewCard'),
+    crewProject: $('crewProject'),
+    crewMeasure: $('crewMeasure'),
+    crewTitlePrefix: $('crewTitlePrefix'),
+    crewBody: $('crewBody'),
+    crewCount: $('crewCount'),
+    btnCrewShot: $('btnCrewShot'),
+    btnCrewTable: $('btnCrewTable'),
+    btnCrewAdd: $('btnCrewAdd'),
+    btnCrewReset: $('btnCrewReset'),
+    btnCrewDownload: $('btnCrewDownload'),
     confirmLayer: $('confirmLayer'),
     confirmTitle: $('confirmTitle'),
     confirmMessage: $('confirmMessage'),
@@ -141,6 +166,36 @@
       .slice(0, MAX_NAME)
       .join('')
       .trim();
+  }
+
+  function cleanCrewText(value, max) {
+    return Array.from(String(value == null ? '' : value)
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim())
+      .slice(0, max)
+      .join('')
+      .trim();
+  }
+
+  function sanitizeCrewNames(raw) {
+    if (!Array.isArray(raw)) return [];
+    var out = [];
+    raw.forEach(function (v) {
+      if (typeof v === 'string') {
+        var name = cleanName(v);
+        if (name) out.push(name);
+      }
+    });
+    return out.slice(0, TOTAL);
+  }
+
+  function crewFromRoster(seatsObj, rolesObj) {
+    var out = [];
+    for (var n = 1; n <= TOTAL; n++) {
+      if (rolesObj[n] === '剪辑' && seatsObj[n]) out.push(seatsObj[n]);
+    }
+    return out;
   }
 
   function sanitizeSeats(raw) {
@@ -243,6 +298,7 @@
       if (!raw) {
         state.seats = {};
         state.roles = {};
+        state.officialCrew = [];
         state.updatedAt = null;
         state.remoteSig = '';
         return;
@@ -251,6 +307,7 @@
       var parsed = sanitizeSeats(data && data.seats ? data.seats : data);
       state.seats = parsed.seats;
       state.roles = sanitizeRoles(data && data.roles ? data.roles : null);
+      state.officialCrew = sanitizeCrewNames(data && data.officialCrew);
       state.updatedAt = Number(data && data.updatedAt) || null;
       state.remoteSig = (data && typeof data.remoteSig === 'string') ? data.remoteSig : '';
       if (!state.updatedAt && parsed.count) state.updatedAt = Date.now();
@@ -259,6 +316,7 @@
       if (err && err.name === 'SyntaxError') {
         state.seats = {};
         state.roles = {};
+        state.officialCrew = [];
         state.updatedAt = null;
         state.remoteSig = '';
       } else {
@@ -275,7 +333,8 @@
         updatedAt: state.updatedAt,
         remoteSig: state.remoteSig || '',
         seats: orderedSeats(),
-        roles: orderedRoles()
+        roles: orderedRoles(),
+        officialCrew: state.officialCrew || []
       }));
       state.storageOk = true;
     } catch (err) {
@@ -342,6 +401,8 @@
       if (sig !== state.remoteSig) {
         state.seats = parsed.seats;
         state.roles = roles;
+        var officialCrew = crewFromRoster(parsed.seats, roles);
+        if (officialCrew.length) state.officialCrew = officialCrew;
         state.remoteSig = sig;
         persist();
         renderAll();
@@ -584,11 +645,12 @@
   /* ── 弹窗通用 ───────────────────────────────────────────────────────── */
 
   function anyModalOpen() {
-    return !el.editorLayer.hidden || !el.helpLayer.hidden || !el.confirmLayer.hidden;
+    return !el.editorLayer.hidden || !el.helpLayer.hidden || !el.crewLayer.hidden || !el.confirmLayer.hidden;
   }
 
   function topModalLayer() {
     if (!el.confirmLayer.hidden) return el.confirmLayer;
+    if (!el.crewLayer.hidden) return el.crewLayer;
     if (!el.helpLayer.hidden) return el.helpLayer;
     if (!el.editorLayer.hidden) return el.editorLayer;
     return null;
@@ -1034,6 +1096,436 @@
     });
   }
 
+  /* ── 剪辑制作序号表（可编辑 + 截图复制 + 表格复制） ─────────────────── */
+
+  function defaultCrewNames() {
+    return (state.officialCrew && state.officialCrew.length) ? state.officialCrew.slice() : FALLBACK_CREW.slice();
+  }
+
+  function defaultCrewRows() {
+    return defaultCrewNames().map(function (name) { return { name: name, num: '' }; });
+  }
+
+  function loadCrewState() {
+    if (crewLoaded) return;
+    crewLoaded = true;
+    try {
+      var raw = window.localStorage.getItem(CREW_KEY);
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data && typeof data === 'object' && Array.isArray(data.rows)) {
+          crewState.project = typeof data.project === 'string'
+            ? Array.from(data.project.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ')).slice(0, MAX_PROJECT).join('').trim()
+            : DEFAULT_PROJECT;
+          crewState.rows = data.rows.map(function (r) {
+            return { name: cleanCrewText(r && r.name, MAX_CREW_NAME), num: cleanCrewText(r && r.num, MAX_CREW_NUM) };
+          });
+          return;
+        }
+      }
+    } catch (err) { /* 存储不可用或数据损坏时使用默认表 */ }
+    crewState.project = DEFAULT_PROJECT;
+    crewState.rows = defaultCrewRows();
+  }
+
+  function saveCrewState() {
+    try {
+      window.localStorage.setItem(CREW_KEY, JSON.stringify({ v: 1, project: crewState.project, rows: crewState.rows }));
+    } catch (err) { /* 本地存储不可用时，当前页面仍可正常编辑和复制 */ }
+  }
+
+  function crewProjectText() { return cleanCrewText(crewState.project, MAX_PROJECT); }
+
+  function collectCrewRows() {
+    var out = [];
+    crewState.rows.forEach(function (r) {
+      var name = cleanCrewText(r.name, MAX_CREW_NAME);
+      if (name) out.push({ name: name, num: cleanCrewText(r.num, MAX_CREW_NUM) });
+    });
+    return out;
+  }
+
+  function isDefaultCrew() {
+    var defaults = defaultCrewNames();
+    if (crewState.rows.length !== defaults.length) return false;
+    for (var i = 0; i < defaults.length; i++) {
+      if (cleanCrewText(crewState.rows[i].name, MAX_CREW_NAME) !== defaults[i]) return false;
+      if (cleanCrewText(crewState.rows[i].num, MAX_CREW_NUM) !== '') return false;
+    }
+    return true;
+  }
+
+  function autoSizeCrewProject() {
+    if (!el.crewProject || !el.crewMeasure) return;
+    var val = el.crewProject.value;
+    el.crewMeasure.textContent = val || '项目名称';
+    var cell = el.crewProject.closest('.crew-title-cell');
+    var cellW = cell ? cell.clientWidth : 600;
+    var pad = 22;
+    if (cell) {
+      var cs = window.getComputedStyle(cell);
+      pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + 2;
+    }
+    var prefixW = el.crewTitlePrefix ? el.crewTitlePrefix.getBoundingClientRect().width : 0;
+    var maxW = Math.max(56, cellW - pad - prefixW);
+    var w = Math.ceil(el.crewMeasure.getBoundingClientRect().width) + 14;
+    el.crewProject.style.width = Math.max(36, Math.min(w, maxW)) + 'px';
+  }
+
+  function updateCrewMeta() {
+    var valid = collectCrewRows().length;
+    var totalRows = crewState.rows.length;
+    if (!valid) el.crewCount.textContent = '还没有填写人员';
+    else el.crewCount.textContent = '共 ' + valid + ' 人' + (valid < totalRows ? '（另有 ' + (totalRows - valid) + ' 行未填姓名）' : '');
+    var none = valid === 0;
+    el.btnCrewShot.disabled = none;
+    el.btnCrewTable.disabled = none;
+    el.btnCrewDownload.disabled = none;
+    el.btnCrewReset.textContent = '恢复默认 ' + defaultCrewNames().length + ' 人';
+    el.btnCrewReset.disabled = isDefaultCrew();
+  }
+
+  function applyCrewFocus(focus) {
+    if (!focus) return;
+    if (focus.type === 'add') {
+      var inputs = el.crewBody.querySelectorAll('.crew-name-input');
+      var last = inputs[inputs.length - 1];
+      if (last) { last.focus(); if (last.scrollIntoView) last.scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
+    if (focus.index < 0) { el.btnCrewAdd.focus(); return; }
+    var tr = el.crewBody.querySelector('tr[data-index="' + focus.index + '"]');
+    if (!tr) return;
+    var target = null;
+    if (focus.action) target = tr.querySelector('.crew-row-btn[data-action="' + focus.action + '"]:not([disabled])');
+    if (!target) target = tr.querySelector('.crew-name-input') || tr.querySelector('.crew-row-btn');
+    if (target) { target.focus(); if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function renderCrewRows(focus) {
+    var frag = document.createDocumentFragment();
+    if (!crewState.rows.length) {
+      var trEmpty = document.createElement('tr');
+      trEmpty.innerHTML = '<td class="crew-cell crew-empty-cell" colspan="2">还没有人员，点上方「添加人员」</td><td class="crew-tools-cell"></td>';
+      frag.appendChild(trEmpty);
+    } else {
+      crewState.rows.forEach(function (row, idx) {
+        var tr = document.createElement('tr');
+        tr.dataset.index = String(idx);
+
+        var tdName = document.createElement('td');
+        tdName.className = 'crew-cell';
+        var nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'crew-input crew-name-input';
+        nameInput.value = row.name;
+        nameInput.maxLength = MAX_CREW_NAME;
+        nameInput.placeholder = '姓名';
+        nameInput.autocomplete = 'off';
+        nameInput.spellcheck = false;
+        nameInput.setAttribute('aria-label', '第 ' + (idx + 1) + ' 行人员姓名');
+        tdName.appendChild(nameInput);
+
+        var tdNum = document.createElement('td');
+        tdNum.className = 'crew-cell';
+        var numInput = document.createElement('input');
+        numInput.type = 'text';
+        numInput.className = 'crew-input crew-num-input';
+        numInput.value = row.num;
+        numInput.maxLength = MAX_CREW_NUM;
+        numInput.placeholder = '填序号';
+        numInput.autocomplete = 'off';
+        numInput.spellcheck = false;
+        numInput.setAttribute('aria-label', '第 ' + (idx + 1) + ' 行制作序号');
+        tdNum.appendChild(numInput);
+
+        var tdTools = document.createElement('td');
+        tdTools.className = 'crew-tools-cell';
+        var tools = document.createElement('div');
+        tools.className = 'crew-tools';
+        [['up', '↑', '上移'], ['down', '↓', '下移'], ['del', '×', '删除']].forEach(function (def) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'crew-row-btn' + (def[0] === 'del' ? ' btn-del' : '');
+          b.dataset.action = def[0];
+          b.dataset.index = String(idx);
+          b.textContent = def[1];
+          b.title = def[2] + '第 ' + (idx + 1) + ' 行';
+          b.setAttribute('aria-label', def[2] + '第 ' + (idx + 1) + ' 行');
+          if (def[0] === 'up' && idx === 0) b.disabled = true;
+          if (def[0] === 'down' && idx === crewState.rows.length - 1) b.disabled = true;
+          tools.appendChild(b);
+        });
+        tdTools.appendChild(tools);
+
+        tr.append(tdName, tdNum, tdTools);
+        frag.appendChild(tr);
+      });
+    }
+    el.crewBody.replaceChildren(frag);
+    updateCrewMeta();
+    applyCrewFocus(focus);
+  }
+
+  function addCrewRow() {
+    crewState.rows.push({ name: '', num: '' });
+    saveCrewState();
+    renderCrewRows({ type: 'add' });
+  }
+
+  function requestCrewReset() {
+    if (isDefaultCrew()) return;
+    var defaults = defaultCrewNames();
+    openConfirm({
+      title: '恢复默认 ' + defaults.length + ' 位剪辑人员？',
+      message: '会恢复默认的 ' + defaults.length + ' 个剪辑人名，并清空当前所有制作序号；项目名称「' + (crewProjectText() || '未命名项目') + '」保持不变。',
+      confirmText: '恢复默认',
+      danger: true,
+      onConfirm: function () {
+        crewState.rows = defaultCrewRows();
+        saveCrewState();
+        renderCrewRows();
+        autoSizeCrewProject();
+        window.requestAnimationFrame(function () { if (el.crewCard) el.crewCard.focus({ preventScroll: true }); });
+        toast('已恢复默认 ' + defaults.length + ' 位剪辑人员，制作序号已清空。');
+      }
+    });
+  }
+
+  function openCrew() {
+    loadCrewState();
+    crewReturnFocus = document.activeElement;
+    while (el.toastStack.firstChild) el.toastStack.firstChild.remove();
+    el.crewLayer.hidden = false;
+    el.crewProject.value = crewState.project;
+    renderCrewRows();
+    syncBodyLock();
+    autoSizeCrewProject();
+    window.requestAnimationFrame(function () {
+      autoSizeCrewProject();
+      if (el.crewCard) el.crewCard.focus({ preventScroll: true });
+    });
+  }
+
+  function closeCrew() {
+    if (el.crewLayer.hidden) return;
+    crewState.project = cleanCrewText(el.crewProject.value, MAX_PROJECT);
+    crewState.rows.forEach(function (r) {
+      r.name = cleanCrewText(r.name, MAX_CREW_NAME);
+      r.num = cleanCrewText(r.num, MAX_CREW_NUM);
+    });
+    saveCrewState();
+    el.crewLayer.hidden = true;
+    syncBodyLock();
+    restoreFocus(crewReturnFocus);
+    crewReturnFocus = null;
+  }
+
+  function escapeHtmlCrew(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function buildCrewTableHtml(project, rows) {
+    var cell = 'border:1px solid #889b8a;background:#cce8cf;color:#000;text-align:center;vertical-align:middle;padding:9px 10px;';
+    var html = '<table style="border-collapse:collapse;table-layout:fixed;width:700px;background:#cce8cf;color:#000;font-family:\'Microsoft YaHei\',\'PingFang SC\',sans-serif;">';
+    html += '<colgroup><col style="width:30%"><col></colgroup>';
+    html += '<tr><td colspan="2" style="' + cell + 'font-size:26px;font-weight:800;line-height:1.4;">项目：' + escapeHtmlCrew(project) + '</td></tr>';
+    html += '<tr><td style="' + cell + 'font-size:21px;font-weight:800;line-height:1.4;">人员</td><td style="' + cell + 'font-size:21px;font-weight:800;line-height:1.4;">制作序号</td></tr>';
+    rows.forEach(function (r) {
+      html += '<tr><td style="' + cell + 'font-size:20px;font-weight:600;line-height:1.5;">' + escapeHtmlCrew(r.name) + '</td><td style="' + cell + 'font-size:20px;font-weight:600;line-height:1.5;">' + escapeHtmlCrew(r.num) + '</td></tr>';
+    });
+    html += '</table>';
+    return html;
+  }
+
+  function crewTableTsv(project, rows) {
+    var lines = ['项目：' + project, '人员\t制作序号'];
+    rows.forEach(function (r) { lines.push(r.name + '\t' + r.num); });
+    return lines.join('\r\n');
+  }
+
+  function legacyCopyCrewHtml(html) {
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;white-space:normal;';
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    var sel = window.getSelection();
+    var range = document.createRange();
+    range.selectNodeContents(box);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    sel.removeAllRanges();
+    box.remove();
+    return ok;
+  }
+
+  function copyCrewTable() {
+    var rows = collectCrewRows();
+    if (!rows.length) { toast('表格里还没有人名，先填一个吧。', 'error'); return; }
+    var project = crewProjectText();
+    var html = buildCrewTableHtml(project, rows);
+    var text = crewTableTsv(project, rows);
+    var done = function () { toast('表格已复制（' + rows.length + ' 人），可直接粘贴到 Excel、文档或微信。'); };
+    var fallback = function () {
+      if (legacyCopyCrewHtml(html)) { done(); return; }
+      copyText(text).then(function (ok) {
+        if (ok) done();
+        else window.prompt('自动复制失败，请手动复制下面的表格文本：', text);
+      });
+    };
+    if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && window.isSecureContext) {
+      try {
+        navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        })]).then(done).catch(fallback);
+      } catch (err) {
+        fallback();
+      }
+    } else {
+      fallback();
+    }
+  }
+
+  function crewFitText(ctx, text, maxWidth, start, min, weight, family) {
+    var size = start;
+    for (; size >= min; size--) {
+      ctx.font = weight + ' ' + size + 'px ' + family;
+      if (ctx.measureText(text).width <= maxWidth) return text;
+    }
+    ctx.font = weight + ' ' + min + 'px ' + family;
+    var chars = Array.from(text);
+    while (chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
+    if (ctx.measureText(chars.join('') + '…').width > maxWidth) return chars.join('');
+    return chars.join('') + '…';
+  }
+
+  function renderCrewCanvas(rows) {
+    var project = crewProjectText();
+    var W = 760;
+    var col1 = 216;
+    var titleH = 78;
+    var headH = 66;
+    var rowH = 68;
+    var dataRows = Math.max(rows.length, 1);
+    var H = titleH + headH + dataRows * rowH;
+    var scale = 2;
+    var canvas = document.createElement('canvas');
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    var ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    var family = '"Microsoft YaHei","PingFang SC","Noto Sans SC","Hiragino Sans GB",sans-serif';
+    var bg = '#cce8cf';
+    var line = '#889b8a';
+    var ink = '#000000';
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+
+    var ys = [0.5, titleH + 0.5, titleH + headH + 0.5];
+    for (var i = 0; i <= dataRows; i++) ys.push(titleH + headH + i * rowH + 0.5);
+    ys = ys.filter(function (y) { return y <= H - 0.5; });
+    ys.push(H - 0.5);
+    ys.forEach(function (y) {
+      ctx.beginPath();
+      ctx.moveTo(0.5, y);
+      ctx.lineTo(W - 0.5, y);
+      ctx.stroke();
+    });
+    [0.5, col1 + 0.5, W - 0.5].forEach(function (x) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0.5);
+      ctx.lineTo(x, H - 0.5);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    var titleText = crewFitText(ctx, '项目：' + project, W - 40, 40, 22, '800', family);
+    ctx.fillText(titleText, W / 2, titleH / 2 + 1);
+
+    var h1 = crewFitText(ctx, '人员', col1 - 20, 34, 20, '800', family);
+    ctx.fillText(h1, col1 / 2, titleH + headH / 2 + 1);
+    var h2 = crewFitText(ctx, '制作序号', W - col1 - 20, 34, 20, '800', family);
+    ctx.fillText(h2, col1 + (W - col1) / 2, titleH + headH / 2 + 1);
+
+    if (!rows.length) {
+      var emptyText = crewFitText(ctx, '暂无人员', W - 40, 30, 18, '600', family);
+      ctx.fillText(emptyText, W / 2, titleH + headH + rowH / 2 + 1);
+    } else {
+      rows.forEach(function (r, idx) {
+        var cy = titleH + headH + idx * rowH + rowH / 2 + 1;
+        var nm = crewFitText(ctx, r.name, col1 - 26, 33, 16, '700', family);
+        ctx.fillText(nm, col1 / 2, cy);
+        if (r.num) {
+          var num = crewFitText(ctx, r.num, W - col1 - 26, 33, 16, '600', family);
+          ctx.fillText(num, col1 + (W - col1) / 2, cy);
+        }
+      });
+    }
+    return canvas;
+  }
+
+  function crewPngName() {
+    var project = (crewProjectText() || '项目').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '');
+    return '剪辑制作序号表_' + (project || '项目') + '_' + dateStamp() + '.png';
+  }
+
+  function downloadCrewBlob(blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = crewPngName();
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function copyCrewScreenshot() {
+    var rows = collectCrewRows();
+    if (!rows.length) { toast('表格里还没有人名，先填一个吧。', 'error'); return; }
+    var canvas = renderCrewCanvas(rows);
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('生成截图失败，请重试。', 'error'); return; }
+      if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && window.isSecureContext) {
+        var item = {};
+        item['image/png'] = blob;
+        navigator.clipboard.write([new ClipboardItem(item)]).then(function () {
+          toast('截图已复制（' + rows.length + ' 人），去群里直接粘贴即可。');
+        }).catch(function () {
+          downloadCrewBlob(blob);
+          toast('浏览器不允许直接复制图片，已改为下载 PNG，可手动发到群里。', 'error');
+        });
+      } else {
+        downloadCrewBlob(blob);
+        toast('当前环境不支持直接复制图片，已下载 PNG 图片。', 'error');
+      }
+    }, 'image/png');
+  }
+
+  function downloadCrewImage() {
+    var rows = collectCrewRows();
+    if (!rows.length) { toast('表格里还没有人名，先填一个吧。', 'error'); return; }
+    var canvas = renderCrewCanvas(rows);
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('生成图片失败，请重试。', 'error'); return; }
+      downloadCrewBlob(blob);
+      toast('已下载图片：' + crewPngName());
+    }, 'image/png');
+  }
+
   /* ── 全屏展示 ───────────────────────────────────────────────────────── */
 
   function toggleFullscreen() {
@@ -1155,6 +1647,82 @@
     });
     el.btnCloseBanner.addEventListener('click', function () { el.snapshotBanner.hidden = true; });
 
+    // 剪辑制作序号表
+    el.btnCrew.addEventListener('click', openCrew);
+    el.crewLayer.querySelectorAll('[data-close-crew]').forEach(function (node) {
+      node.addEventListener('click', closeCrew);
+    });
+    el.crewProject.addEventListener('input', function () {
+      crewState.project = el.crewProject.value;
+      autoSizeCrewProject();
+      saveCrewState();
+    });
+    el.crewBody.addEventListener('input', function (e) {
+      var tr = e.target.closest('tr[data-index]');
+      if (!tr) return;
+      var idx = Number(tr.dataset.index);
+      if (!crewState.rows[idx]) return;
+      if (e.target.classList.contains('crew-name-input')) crewState.rows[idx].name = e.target.value;
+      else if (e.target.classList.contains('crew-num-input')) crewState.rows[idx].num = e.target.value;
+      else return;
+      saveCrewState();
+      updateCrewMeta();
+    });
+    el.crewBody.addEventListener('click', function (e) {
+      var btn = e.target.closest('.crew-row-btn');
+      if (!btn) return;
+      var idx = Number(btn.dataset.index);
+      var action = btn.dataset.action;
+      if (!crewState.rows[idx]) return;
+      if (action === 'del') {
+        crewState.rows.splice(idx, 1);
+        saveCrewState();
+        renderCrewRows({ index: Math.min(idx, crewState.rows.length - 1) });
+      } else if (action === 'up' && idx > 0) {
+        var prev = crewState.rows[idx - 1];
+        crewState.rows[idx - 1] = crewState.rows[idx];
+        crewState.rows[idx] = prev;
+        saveCrewState();
+        renderCrewRows({ index: idx - 1, action: idx - 1 > 0 ? 'up' : 'down' });
+      } else if (action === 'down' && idx < crewState.rows.length - 1) {
+        var next = crewState.rows[idx + 1];
+        crewState.rows[idx + 1] = crewState.rows[idx];
+        crewState.rows[idx] = next;
+        saveCrewState();
+        renderCrewRows({ index: idx + 1, action: idx + 1 < crewState.rows.length - 1 ? 'down' : 'up' });
+      }
+    });
+    el.crewBody.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var input = e.target.closest('.crew-input');
+      if (!input) return;
+      e.preventDefault();
+      var tr = input.closest('tr[data-index]');
+      if (!tr) return;
+      var idx = Number(tr.dataset.index);
+      if (input.classList.contains('crew-name-input')) {
+        var numInput = tr.querySelector('.crew-num-input');
+        if (numInput) numInput.focus();
+      } else {
+        var rowEls = el.crewBody.querySelectorAll('tr[data-index]');
+        var nextRow = rowEls[idx + 1];
+        if (nextRow) {
+          var nextName = nextRow.querySelector('.crew-name-input');
+          if (nextName) nextName.focus();
+        } else {
+          addCrewRow();
+        }
+      }
+    });
+    el.btnCrewAdd.addEventListener('click', addCrewRow);
+    el.btnCrewReset.addEventListener('click', requestCrewReset);
+    el.btnCrewTable.addEventListener('click', copyCrewTable);
+    el.btnCrewShot.addEventListener('click', copyCrewScreenshot);
+    el.btnCrewDownload.addEventListener('click', downloadCrewImage);
+    window.addEventListener('resize', function () {
+      if (!el.crewLayer.hidden) autoSizeCrewProject();
+    });
+
     // 数据说明
     el.btnHelp.addEventListener('click', openHelp);
     el.btnWhy.addEventListener('click', openHelp);
@@ -1183,6 +1751,7 @@
       if (e.key === 'Tab') { trapTab(e); return; }
       if (e.key === 'Escape') {
         if (!el.confirmLayer.hidden) { e.preventDefault(); closeConfirm(true); return; }
+        if (!el.crewLayer.hidden) { e.preventDefault(); closeCrew(); return; }
         if (!el.helpLayer.hidden) { e.preventDefault(); closeHelp(); return; }
         if (!el.editorLayer.hidden) { e.preventDefault(); closeEditor(); return; }
       }
